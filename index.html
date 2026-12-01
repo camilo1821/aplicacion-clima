@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#17131d" />
+    <title>Observatorio del Clima</title>
+    <link rel="stylesheet" href="./assets/css/styles.css" />
+    <script type="module" src="./assets/css/src/main.js"></script>
+  </head>
+  <body>
+    <main class="weather-app">
+      <header class="masthead">
+        <p class="eyebrow">Observatorio meteorológico</p>
+        <h1>El clima <span>de la ciudad</span></h1>
+        <p class="descriptor">Registro celeste y pronóstico a ras de suelo</p>
+      </header>
+
+      <form id="city-form" novalidate>
+        <label for="city-input">Nombre de la ciudad</label>
+        <div class="form-controls">
+          <input
+            id="city-input"
+            name="city"
+            type="search"
+            placeholder="Ej. Madrid"
+            autocomplete="address-level2"
+            aria-describedby="weather-result"
+          />
+          <button type="submit">Consultar</button>
+        </div>
+      </form>
+
+      <p id="weather-result" class="status" role="status" aria-live="polite" aria-atomic="true">
+        Escribe una ciudad para consultar el tiempo.
+      </p>
+      <div id="weather-content"></div>
+    </main>
+  </body>
+</html>
