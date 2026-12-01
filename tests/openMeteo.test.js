@@ -3,7 +3,9 @@ import { afterEach, test } from "node:test";
 import {
   CitySelectionRequiredError,
   getWeather,
+  getWeatherForCities,
   validateCityName,
+  validateCityNames,
   WeatherError,
 } from "../assets/js/api/openMeteo.js";
 
@@ -40,6 +42,105 @@ test("valida y normaliza el nombre de la ciudad", () => {
   assert.throws(() => validateCityName("a".repeat(101)), /no puede superar 100/);
 });
 
+test("valida listas de hasta cinco ciudades únicas", () => {
+  assert.deepEqual(
+    validateCityNames([" Madrid ", "Bogotá"]),
+    ["Madrid", "Bogotá"],
+  );
+  assert.throws(() => validateCityNames([]), { code: "INVALID_CITY_LIST" });
+  assert.throws(
+    () => validateCityNames(["Madrid", "Bogotá", "Lima", "Quito", "Tokio", "Roma"]),
+    { code: "TOO_MANY_CITIES" },
+  );
+  assert.throws(
+    () => validateCityNames(["Madrid", " madrid "]),
+    { code: "DUPLICATE_CITIES" },
+  );
+});
+
+test("geocodifica en paralelo y consulta una vez el pronóstico de varias ciudades", async () => {
+  const geocodedCities = [];
+  let forecastRequests = 0;
+  globalThis.fetch = async (url) => {
+    const parsedUrl = new URL(url);
+    if (parsedUrl.hostname === "geocoding-api.open-meteo.com") {
+      const city = parsedUrl.searchParams.get("name");
+      geocodedCities.push(city);
+      const locations = {
+        Lima: { name: "Lima", latitude: -12, longitude: -77 },
+        Quito: { name: "Quito", latitude: -0.18, longitude: -78.47 },
+      };
+      return crearRespuesta({ results: [locations[city]] });
+    }
+
+    forecastRequests += 1;
+    assert.deepEqual(geocodedCities.sort(), ["Lima", "Quito"]);
+    assert.equal(parsedUrl.searchParams.get("latitude"), "-12,-0.18");
+    assert.equal(parsedUrl.searchParams.get("longitude"), "-77,-78.47");
+    return crearRespuesta([
+      { ...crearPronostico("America/Lima"), current: { time: "2026-12-01T10:00", temperature_2m: 18 } },
+      { ...crearPronostico("America/Guayaquil"), current: { time: "2026-12-01T10:00", temperature_2m: 20 } },
+    ]);
+  };
+
+  const weather = await getWeatherForCities(["Lima", "Quito"]);
+
+  assert.equal(forecastRequests, 1);
+  assert.deepEqual(weather.map(({ city }) => city), ["Lima", "Quito"]);
+  assert.deepEqual(
+    weather.map(({ current }) => current.temperature_2m),
+    [18, 20],
+  );
+});
+
+test("conserva ciudades ya geocodificadas mientras se elige una localidad ambigua", async () => {
+  const geocodedCities = [];
+  let forecastRequests = 0;
+  const locations = [
+    { name: "Springfield", country: "Estados Unidos", admin1: "Illinois", latitude: 39.8, longitude: -89.6 },
+    { name: "Springfield", country: "Estados Unidos", admin1: "Massachusetts", latitude: 42.1, longitude: -72.6 },
+  ];
+  globalThis.fetch = async (url) => {
+    if (url.includes("geocoding-api")) {
+      const city = new URL(url).searchParams.get("name");
+      geocodedCities.push(city);
+      return crearRespuesta({
+        results: city === "Springfield"
+          ? locations
+          : [{ name: "Madrid", latitude: 40.4, longitude: -3.7 }],
+      });
+    }
+    forecastRequests += 1;
+    return crearRespuesta([
+      crearPronostico("Europe/Madrid"),
+      crearPronostico("America/Chicago"),
+    ]);
+  };
+
+  let selectionError;
+  await assert.rejects(
+    getWeatherForCities(["Madrid", "Springfield"]),
+    (error) => {
+      selectionError = error;
+      assert.ok(error instanceof CitySelectionRequiredError);
+      assert.equal(error.city, "Springfield");
+      assert.equal(error.resolvedLocations.get("madrid").name, "Madrid");
+      return true;
+    },
+  );
+
+  const selectedLocations = new Map(selectionError.resolvedLocations);
+  selectedLocations.set("springfield", locations[0]);
+  const weather = await getWeatherForCities(
+    ["Madrid", "Springfield"],
+    { locations: selectedLocations },
+  );
+
+  assert.deepEqual(geocodedCities.sort(), ["Madrid", "Springfield"]);
+  assert.equal(forecastRequests, 1);
+  assert.deepEqual(weather.map(({ city }) => city), ["Madrid", "Springfield"]);
+});
+
 test("rechaza una consulta inválida antes de realizar peticiones", async () => {
   let llamadas = 0;
   globalThis.fetch = async () => {
@@ -71,6 +172,27 @@ test("reintenta cuando Open-Meteo responde con sobrecarga temporal", async () =>
 
   assert.equal(llamadas, 3);
   assert.equal(weather.city, "Madrid");
+});
+
+test("solicita solo 24 horas y mantiene los 7 días de pronóstico diario", async () => {
+  const forecastUrls = [];
+  globalThis.fetch = async (url) => {
+    const parsedUrl = new URL(url);
+    if (parsedUrl.hostname === "geocoding-api.open-meteo.com") {
+      return crearRespuesta({
+        results: [{ name: "Ciudad de prueba", latitude: 0, longitude: 0 }],
+      });
+    }
+
+    forecastUrls.push(parsedUrl);
+    return crearRespuesta(crearPronostico("Etc/UTC"));
+  };
+
+  await getWeather("Ciudad de prueba para rango horario");
+
+  assert.equal(forecastUrls.length, 1);
+  assert.equal(forecastUrls[0].searchParams.get("forecast_hours"), "24");
+  assert.equal(forecastUrls[0].searchParams.get("forecast_days"), "7");
 });
 
 test("muestra una explicación clara si Open-Meteo sigue sobrecargado", async () => {
@@ -220,25 +342,7 @@ test("solicita elegir una localidad cuando hay varias coincidencias", async () =
   assert.equal(llamadasPronostico, 1);
 });
 
-test("reutiliza el resultado de la misma ciudad durante diez minutos", async () => {
-  const respuestas = [
-    crearRespuesta({ results: [{ name: "Quito", latitude: -0.18, longitude: -78.47 }] }),
-    crearRespuesta(crearPronostico("America/Guayaquil")),
-  ];
-  let llamadas = 0;
-  globalThis.fetch = async () => {
-    llamadas += 1;
-    return respuestas.shift();
-  };
-
-  const primeraConsulta = await getWeather("Quito");
-  const consultaEnCache = await getWeather("  QUITO  ");
-
-  assert.equal(llamadas, 2);
-  assert.strictEqual(consultaEnCache, primeraConsulta);
-});
-
-test("vuelve a consultar la ciudad cuando el resultado almacenado vence", async () => {
+test("reutiliza la caché durante una hora y vuelve a consultar al expirar", async () => {
   const dateNowOriginal = Date.now;
   let ahora = Date.now();
   Date.now = () => ahora;
@@ -251,9 +355,14 @@ test("vuelve a consultar la ciudad cuando el resultado almacenado vence", async 
   };
 
   try {
-    await getWeather("Lima caché expirada");
-    ahora += 10 * 60 * 1000 + 1;
-    await getWeather("Lima caché expirada");
+    const primeraConsulta = await getWeather("Lima caché de una hora");
+    ahora += 60 * 60 * 1000 - 1;
+    const consultaEnCache = await getWeather("Lima caché de una hora");
+    assert.strictEqual(consultaEnCache, primeraConsulta);
+    assert.equal(llamadas, 2);
+
+    ahora += 1;
+    await getWeather("Lima caché de una hora");
   } finally {
     Date.now = dateNowOriginal;
   }

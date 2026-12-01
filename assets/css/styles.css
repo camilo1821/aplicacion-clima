@@ -434,6 +434,34 @@ h1 span {
   gap: 0.65rem;
 }
 
+.field-hint {
+  margin: 0.55rem 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+#city-location-control {
+  max-width: 41rem;
+  margin-top: 0.75rem;
+}
+
+#city-location {
+  width: 100%;
+  min-height: 3rem;
+  margin-top: 0.4rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
+}
+
+#city-location:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
 input,
 button {
   min-height: 3.2rem;
@@ -502,6 +530,15 @@ button:disabled {
   border-left: 2px solid #ff9a91;
   color: #ffd3cd;
   padding-left: 0.75rem;
+}
+
+#weather-content {
+  display: grid;
+  gap: 2.5rem;
+}
+
+.city-weather-card {
+  min-width: 0;
 }
 
 .current-panel {

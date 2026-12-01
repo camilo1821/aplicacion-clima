@@ -4,16 +4,17 @@ Aplicación web en JavaScript que permite consultar el clima de una ciudad media
 
 ## Funcionalidades
 
-- Busca ciudades por nombre y valida que la entrada no esté vacía ni supere los 100 caracteres.
+- Busca hasta cinco ciudades simultáneamente al escribir sus nombres separados por comas; cada nombre se valida y admite hasta 100 caracteres.
+- Geocodifica las ciudades en paralelo y solicita sus pronósticos en una sola llamada a Open-Meteo.
 - Permite escoger la localidad correcta cuando la búsqueda devuelve varias coincidencias.
 - Muestra temperatura, sensación térmica, humedad, viento, precipitación, nubosidad y otras condiciones actuales.
 - Incluye un pronóstico para las próximas 24 horas y un resumen de los próximos 7 días.
 - Muestra la hora local de la ciudad y adapta el tema visual a las condiciones meteorológicas.
 - Maneja errores de búsqueda, conexión y respuestas de la API; reintenta algunos errores temporales del servicio.
-- Mantiene en memoria los pronósticos consultados durante 10 minutos para reducir solicitudes repetidas.
+- Mantiene los pronósticos en una caché LRU en memoria durante una hora (hasta 20 consultas) para reducir solicitudes repetidas. La implementación usa JavaScript estándar y no depende de almacenamiento específico de navegador o sistema operativo.
 - No requiere una clave de API para usar Open-Meteo.
 
-> **Persistencia:** la aplicación no registra las respuestas en un archivo. La caché es temporal, reside en memoria y se pierde al recargar o cerrar la página.
+> **Persistencia:** la aplicación no registra las respuestas en un archivo. La caché es temporal, reside en memoria y se pierde al recargar o cerrar la aplicación.
 
 ## Requisitos
 
@@ -76,10 +77,10 @@ Estos comandos solo sirven los archivos estáticos; la aplicación continúa esc
 
 ## Guía de uso
 
-1. Escribe el nombre de una ciudad, por ejemplo, `Madrid`.
+1. Escribe una ciudad (por ejemplo, `Madrid`) o hasta cinco ciudades separadas por comas (por ejemplo, `Madrid, Bogotá, Tokio`).
 2. Pulsa **Consultar**.
-3. Si aparecen varias localidades, selecciona la que corresponda y vuelve a pulsar **Consultar**.
-4. Revisa las condiciones actuales, la hora local y los pronósticos por hora y por día.
+3. Si una ciudad tiene varias localidades posibles, elige la correcta y vuelve a pulsar **Consultar**.
+4. Revisa la tarjeta de cada ciudad, con sus condiciones actuales y pronósticos por hora y por día.
 
 Los valores dependen de la respuesta de Open-Meteo y pueden variar con el tiempo. Se necesita conexión a Internet para consultar datos nuevos.
 

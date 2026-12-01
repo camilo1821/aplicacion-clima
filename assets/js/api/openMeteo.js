@@ -3,10 +3,11 @@ const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 const MAX_RETRIES = 2;
 const RETRY_DELAY_MS = 500;
 const MAX_RETRY_DELAY_MS = 30_000;
-const CACHE_TTL_MS = 10 * 60 * 1000;
+const CACHE_TTL_MS = 60 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 20;
 const MAX_CITY_NAME_LENGTH = 100;
 const MAX_CITY_MATCHES = 5;
+const MAX_CITIES_PER_REQUEST = 5;
 const weatherCache = new Map();
 const inFlightRequests = new Map();
 
@@ -22,13 +23,15 @@ export class WeatherError extends Error {
 }
 
 export class CitySelectionRequiredError extends WeatherError {
-  constructor(locations) {
+  constructor(city, locations, resolvedLocations = new Map()) {
     super(
-      "Se encontraron varias localidades. Elige una para consultar el clima.",
+      `Se encontraron varias localidades para "${city}". Elige una para continuar.`,
       "CITY_SELECTION_REQUIRED",
     );
     this.name = "CitySelectionRequiredError";
+    this.city = city;
     this.locations = locations;
+    this.resolvedLocations = resolvedLocations;
   }
 }
 
@@ -49,6 +52,29 @@ export function validateCityName(city) {
   }
 
   return trimmedCity;
+}
+
+export function validateCityNames(cityNames) {
+  if (!Array.isArray(cityNames) || cityNames.length === 0) {
+    throw new WeatherError("Escribe al menos una ciudad.", "INVALID_CITY_LIST");
+  }
+  if (cityNames.length > MAX_CITIES_PER_REQUEST) {
+    throw new WeatherError(
+      `Puedes consultar hasta ${MAX_CITIES_PER_REQUEST} ciudades a la vez.`,
+      "TOO_MANY_CITIES",
+    );
+  }
+
+  const normalizedCities = cityNames.map(validateCityName);
+  const cityKeys = normalizedCities.map((city) => city.toLowerCase());
+  if (new Set(cityKeys).size !== cityKeys.length) {
+    throw new WeatherError(
+      "No repitas la misma ciudad en una consulta.",
+      "DUPLICATE_CITIES",
+    );
+  }
+
+  return normalizedCities;
 }
 
 function validateLocation(location) {
@@ -228,47 +254,37 @@ async function fetchJson(url) {
   }
 }
 
-async function fetchWeatherData(city, selectedLocation) {
-  let location = selectedLocation;
-  if (!location) {
-    const searchParams = new URLSearchParams({
-      name: city,
-      count: String(MAX_CITY_MATCHES),
-      language: "es",
-      format: "json",
-    });
-    const locations = await fetchJson(`${GEOCODING_URL}?${searchParams}`);
-    if (!isRecord(locations) || !Array.isArray(locations.results)) {
-      throw new WeatherError(
-        "La respuesta de geocodificación tiene un formato inesperado.",
-        "INVALID_RESPONSE",
-      );
-    }
-    const matches = locations.results;
-
-    if (matches.length === 0) {
-      throw new WeatherError(`No se encontró la ciudad "${city}".`, "CITY_NOT_FOUND");
-    }
-    if (matches.length > 1) {
-      throw new CitySelectionRequiredError(matches.map(validateLocation));
-    }
-    [location] = matches;
-    validateLocation(location);
+async function resolveCityLocation(city, selectedLocations) {
+  const cityKey = city.toLowerCase();
+  const selectedLocation = selectedLocations.get(cityKey);
+  if (selectedLocation) {
+    return { city, location: validateLocation(selectedLocation) };
   }
 
-  const forecastParams = new URLSearchParams({
-    latitude: String(location.latitude),
-    longitude: String(location.longitude),
-    timezone: "auto",
-    temperature_unit: "celsius",
-    wind_speed_unit: "kmh",
-    precipitation_unit: "mm",
-    forecast_days: "7",
-    current: FORECAST_VARIABLES.current.join(","),
-    hourly: FORECAST_VARIABLES.hourly.join(","),
-    daily: FORECAST_VARIABLES.daily.join(","),
+  const searchParams = new URLSearchParams({
+    name: city,
+    count: String(MAX_CITY_MATCHES),
+    language: "es",
+    format: "json",
   });
-  const forecast = await fetchJson(`${FORECAST_URL}?${forecastParams}`);
+  const response = await fetchJson(`${GEOCODING_URL}?${searchParams}`);
+  if (!isRecord(response) || !Array.isArray(response.results)) {
+    throw new WeatherError(
+      "La respuesta de geocodificación tiene un formato inesperado.",
+      "INVALID_RESPONSE",
+    );
+  }
+
+  if (response.results.length === 0) {
+    throw new WeatherError(`No se encontró la ciudad "${city}".`, "CITY_NOT_FOUND");
+  }
+  const locations = response.results.map(validateLocation);
+  return locations.length > 1
+    ? { city, locations }
+    : { city, location: locations[0] };
+}
+
+function validateForecast(forecast) {
   if (
     !isRecord(forecast) ||
     !isRecord(forecast.current) ||
@@ -287,6 +303,10 @@ async function fetchWeatherData(city, selectedLocation) {
       "INVALID_RESPONSE",
     );
   }
+  return forecast;
+}
+
+function createWeatherData(location, forecast) {
   return {
     city: location.name,
     admin: location.admin1,
@@ -300,6 +320,80 @@ async function fetchWeatherData(city, selectedLocation) {
     daily: forecast.daily,
     dailyUnits: forecast.daily_units,
   };
+}
+
+async function fetchWeatherDataForCities(cities, selectedLocations) {
+  const resolutions = await Promise.all(
+    cities.map((city) => resolveCityLocation(city, selectedLocations)),
+  );
+  const unresolvedCity = resolutions.find((result) => result.locations);
+  if (unresolvedCity) {
+    const resolvedLocations = new Map(
+      resolutions
+        .filter((result) => result.location)
+        .map((result) => [result.city.toLowerCase(), result.location]),
+    );
+    throw new CitySelectionRequiredError(
+      unresolvedCity.city,
+      unresolvedCity.locations,
+      resolvedLocations,
+    );
+  }
+
+  const locations = resolutions.map((result) => result.location);
+  const forecastParams = new URLSearchParams({
+    latitude: locations.map(({ latitude }) => String(latitude)).join(","),
+    longitude: locations.map(({ longitude }) => String(longitude)).join(","),
+    timezone: "auto",
+    temperature_unit: "celsius",
+    wind_speed_unit: "kmh",
+    precipitation_unit: "mm",
+    forecast_days: "7",
+    forecast_hours: "24",
+    current: FORECAST_VARIABLES.current.join(","),
+    hourly: FORECAST_VARIABLES.hourly.join(","),
+    daily: FORECAST_VARIABLES.daily.join(","),
+  });
+  const response = await fetchJson(`${FORECAST_URL}?${forecastParams}`);
+  const forecasts = Array.isArray(response) ? response : [response];
+  if (forecasts.length !== locations.length) {
+    throw new WeatherError(
+      "La respuesta meteorológica no coincide con las ciudades solicitadas.",
+      "INVALID_RESPONSE",
+    );
+  }
+
+  return forecasts.map((forecast, index) =>
+    createWeatherData(locations[index], validateForecast(forecast)),
+  );
+}
+
+function normalizeSelectedLocations(cities, locations) {
+  if (!(locations instanceof Map)) {
+    throw new WeatherError(
+      "Las localidades seleccionadas no tienen un formato válido.",
+      "INVALID_OPTIONS",
+    );
+  }
+  return new Map(
+    cities.flatMap((city) => {
+      const key = city.toLowerCase();
+      const location = locations.get(key);
+      return location === undefined ? [] : [[key, validateLocation(location)]];
+    }),
+  );
+}
+
+function createCitiesCacheKey(cities, locations) {
+  return JSON.stringify(
+    cities.map((city) => {
+      const key = city.toLowerCase();
+      const location = locations.get(key);
+      return location
+        ? [key, location.latitude, location.longitude]
+        : [key];
+    }),
+  );
 }
 
 /**
@@ -318,9 +412,68 @@ async function fetchWeatherData(city, selectedLocation) {
  * @property {Object} daily Pronóstico diario.
  * @property {Object|undefined} dailyUnits Unidades del pronóstico diario.
  */
+/**
+ * Obtiene el pronóstico de varias ciudades con una sola solicitud de Forecast API.
+ * Las búsquedas de geocodificación se ejecutan en paralelo.
+ *
+ * @param {string[]} cities Entre 1 y 5 nombres únicos de ciudades.
+ * @param {Object} [options={}] Opciones de consulta.
+ * @param {Map<string, Object>} [options.locations] Localidades ya seleccionadas,
+ *   indexadas por el nombre normalizado de la ciudad.
+ * @returns {Promise<WeatherData[]>} Pronósticos en el mismo orden de `cities`.
+ * @remarks Conserva los resultados válidos en una caché LRU en memoria durante
+ *   una hora; no depende de APIs específicas de navegador o sistema operativo.
+ * @throws {CitySelectionRequiredError} Si alguna ciudad requiere escoger
+ *   una localidad; el error indica `city`, `locations` y las ya resueltas.
+ * @throws {WeatherError} Si una entrada, respuesta o solicitud no es válida.
+ */
+export async function getWeatherForCities(cities, options = {}) {
+  const normalizedCities = validateCityNames(cities);
+  if (!isRecord(options)) {
+    throw new WeatherError("Las opciones de consulta no son válidas.", "INVALID_OPTIONS");
+  }
+  const locations = normalizeSelectedLocations(
+    normalizedCities,
+    options.locations ?? new Map(),
+  );
+  const cacheKey = createCitiesCacheKey(normalizedCities, locations);
+
+  const cached = weatherCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    weatherCache.delete(cacheKey);
+    weatherCache.set(cacheKey, cached);
+    return cached.weather;
+  }
+  weatherCache.delete(cacheKey);
+
+  const pendingRequest = inFlightRequests.get(cacheKey);
+  if (pendingRequest) {
+    return pendingRequest;
+  }
+
+  const request = fetchWeatherDataForCities(normalizedCities, locations)
+    .then((weather) => {
+      weatherCache.set(cacheKey, {
+        weather,
+        expiresAt: Date.now() + CACHE_TTL_MS,
+      });
+      if (weatherCache.size > MAX_CACHE_ENTRIES) {
+        const oldestRequest = weatherCache.keys().next().value;
+        weatherCache.delete(oldestRequest);
+      }
+      return weather;
+    })
+    .finally(() => {
+      inFlightRequests.delete(cacheKey);
+    });
+
+  inFlightRequests.set(cacheKey, request);
+  return request;
+}
 
 /**
- * Obtiene las condiciones actuales y los pronósticos por hora y por día.
+ * Obtiene las condiciones actuales, el pronóstico horario de 24 horas y el
+ * pronóstico diario de 7 días.
  *
  * Sin `options.location`, busca la ciudad. Si hay varias coincidencias,
  * rechaza la promesa con `CitySelectionRequiredError`; pasa una de sus
@@ -331,6 +484,7 @@ async function fetchWeatherData(city, selectedLocation) {
  * @param {Object} [options.location] Localidad seleccionada de
  *   `CitySelectionRequiredError.locations`.
  * @returns {Promise<WeatherData>} Datos meteorológicos y sus unidades.
+ * @remarks Reutiliza el resultado en caché durante una hora en este runtime.
  * @throws {WeatherError} Rechaza con un error tipado si la entrada, la API
  *   o la respuesta no son válidas, o si falla la conexión.
  * @throws {CitySelectionRequiredError} Rechaza cuando hay varias localidades
@@ -346,7 +500,7 @@ async function fetchWeatherData(city, selectedLocation) {
  * } catch (error) {
  *   if (!(error instanceof CitySelectionRequiredError)) throw error;
  *   const [location] = error.locations;
- *   const sanJose = await getWeather("San José", { location });
+ *   const sanJose = await getWeather(error.city, { location });
  *   console.log(sanJose.timezone);
  * }
  */
@@ -355,42 +509,10 @@ export async function getWeather(city, options = {}) {
   if (!isRecord(options)) {
     throw new WeatherError("Las opciones de consulta no son válidas.", "INVALID_OPTIONS");
   }
-  const location =
-    options.location === undefined ? undefined : validateLocation(options.location);
-
-  const normalizedKey = normalizedCity.toLowerCase();
-  const cacheKey = location
-    ? `location:${normalizedKey}:${location.latitude}:${location.longitude}`
-    : `city:${normalizedKey}`;
-  const cached = weatherCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) {
-    weatherCache.delete(cacheKey);
-    weatherCache.set(cacheKey, cached);
-    return cached.weather;
+  const locations = new Map();
+  if (options.location !== undefined) {
+    locations.set(normalizedCity.toLowerCase(), options.location);
   }
-  weatherCache.delete(cacheKey);
-
-  const pendingRequest = inFlightRequests.get(cacheKey);
-  if (pendingRequest) {
-    return pendingRequest;
-  }
-
-  const request = fetchWeatherData(normalizedCity, location)
-    .then((weather) => {
-      weatherCache.set(cacheKey, {
-        weather,
-        expiresAt: Date.now() + CACHE_TTL_MS,
-      });
-      if (weatherCache.size > MAX_CACHE_ENTRIES) {
-        const oldestCity = weatherCache.keys().next().value;
-        weatherCache.delete(oldestCity);
-      }
-      return weather;
-    })
-    .finally(() => {
-      inFlightRequests.delete(cacheKey);
-    });
-
-  inFlightRequests.set(cacheKey, request);
-  return request;
+  const [weather] = await getWeatherForCities([normalizedCity], { locations });
+  return weather;
 }

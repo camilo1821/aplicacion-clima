@@ -126,8 +126,12 @@ function appendScrollableDetails(container, title, ariaLabel, table) {
   container.append(details);
 }
 
-export function renderWeather(element, weather) {
+export function renderWeather(element, weather, idSuffix = "") {
   element.replaceChildren();
+  const suffix = idSuffix ? `-${idSuffix}` : "";
+  const currentTitleId = `current-title${suffix}`;
+  const hourlyTitleId = `hourly-title${suffix}`;
+  const dailyTitleId = `daily-title${suffix}`;
   const current = weather.current || {};
   const hourly = weather.hourly || {};
   const daily = weather.daily || {};
@@ -143,7 +147,7 @@ export function renderWeather(element, weather) {
 
   const currentSection = document.createElement("section");
   currentSection.className = "current-panel";
-  currentSection.setAttribute("aria-labelledby", "current-title");
+  currentSection.setAttribute("aria-labelledby", currentTitleId);
 
   const place = document.createElement("div");
   place.className = "location";
@@ -151,7 +155,7 @@ export function renderWeather(element, weather) {
     makeHeading("h2", "section-kicker", "Condiciones actuales"),
   );
   const title = makeHeading("h3", "location-name", location);
-  title.id = "current-title";
+  title.id = currentTitleId;
   place.append(title);
 
   const instrument = document.createElement("div");
@@ -199,9 +203,9 @@ export function renderWeather(element, weather) {
 
   const hourlySection = document.createElement("section");
   hourlySection.className = "forecast-section";
-  hourlySection.setAttribute("aria-labelledby", "hourly-title");
+  hourlySection.setAttribute("aria-labelledby", hourlyTitleId);
   hourlySection.append(makeHeading("h2", "section-title", "Próximas 24 horas"));
-  hourlySection.lastElementChild.id = "hourly-title";
+  hourlySection.lastElementChild.id = hourlyTitleId;
 
   const tableWrap = document.createElement("div");
   tableWrap.className = "hourly-scroll";
@@ -280,9 +284,9 @@ export function renderWeather(element, weather) {
 
   const dailySection = document.createElement("section");
   dailySection.className = "forecast-section";
-  dailySection.setAttribute("aria-labelledby", "daily-title");
+  dailySection.setAttribute("aria-labelledby", dailyTitleId);
   dailySection.append(makeHeading("h2", "section-title", "Los próximos 7 días"));
-  dailySection.lastElementChild.id = "daily-title";
+  dailySection.lastElementChild.id = dailyTitleId;
   const dailyGrid = document.createElement("div");
   dailyGrid.className = "daily-grid";
   const days = daily.time || [];

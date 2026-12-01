@@ -31,19 +31,22 @@
       </header>
 
       <form id="city-form" novalidate>
-        <label for="city-input">Nombre de la ciudad</label>
+        <label for="city-input">Ciudades</label>
         <div class="form-controls">
           <input
             id="city-input"
             name="city"
             type="search"
-            maxlength="100"
-            placeholder="Ej. Madrid"
+            maxlength="524"
+            placeholder="Ej. Madrid, Bogotá, Tokio"
             autocomplete="address-level2"
-            aria-describedby="weather-result"
+            aria-describedby="city-help weather-result"
           />
           <button type="submit">Consultar</button>
         </div>
+        <p id="city-help" class="field-hint">
+          Separa hasta 5 ciudades con comas.
+        </p>
         <div id="city-location-control" hidden>
           <label for="city-location">Hay varias localidades con ese nombre</label>
           <select id="city-location" name="location"></select>
@@ -51,7 +54,7 @@
       </form>
 
       <p id="weather-result" class="status" role="status" aria-live="polite" aria-atomic="true">
-        Escribe una ciudad para consultar el tiempo.
+        Escribe una ciudad o varias separadas por comas para consultar el tiempo.
       </p>
       <div id="weather-content"></div>
     </main>
