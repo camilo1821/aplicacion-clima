@@ -2,6 +2,10 @@ const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 const MAX_RETRIES = 2;
 const RETRY_DELAY_MS = 500;
+const CACHE_TTL_MS = 10 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 20;
+const weatherCache = new Map();
+const inFlightRequests = new Map();
 
 export const FORECAST_VARIABLES = {
   current: [
@@ -75,7 +79,7 @@ async function fetchJson(url) {
   }
 }
 
-export async function getCurrentTemperature(city) {
+async function fetchCurrentTemperature(city) {
   const searchParams = new URLSearchParams({
     name: city,
     count: "1",
@@ -118,4 +122,37 @@ export async function getCurrentTemperature(city) {
     daily: forecast.daily,
     dailyUnits: forecast.daily_units,
   };
+}
+
+export function getCurrentTemperature(city) {
+  const cacheKey = city.trim().toLocaleLowerCase();
+  const cached = weatherCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return Promise.resolve(cached.weather);
+  }
+  weatherCache.delete(cacheKey);
+
+  const pendingRequest = inFlightRequests.get(cacheKey);
+  if (pendingRequest) {
+    return pendingRequest;
+  }
+
+  const request = fetchCurrentTemperature(city)
+    .then((weather) => {
+      weatherCache.set(cacheKey, {
+        weather,
+        expiresAt: Date.now() + CACHE_TTL_MS,
+      });
+      if (weatherCache.size > MAX_CACHE_ENTRIES) {
+        const oldestCity = weatherCache.keys().next().value;
+        weatherCache.delete(oldestCity);
+      }
+      return weather;
+    })
+    .finally(() => {
+      inFlightRequests.delete(cacheKey);
+    });
+
+  inFlightRequests.set(cacheKey, request);
+  return request;
 }
