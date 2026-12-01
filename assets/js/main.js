@@ -5,6 +5,7 @@ import {
 } from "./api/openMeteo.js";
 import { renderError } from "./ui/renderError.js";
 import { renderWeather } from "./ui/renderWeather.js";
+import { renderWeatherComparison } from "./ui/renderWeatherComparison.js";
 import { createLocalClock } from "./utils/localClock.js";
 import { resolveWeatherTheme } from "./utils/weatherTheme.js";
 
@@ -97,6 +98,9 @@ form.addEventListener("submit", async (event) => {
       weatherResults[0].current?.weather_code,
       weatherResults[0].current?.is_day,
     );
+    if (weatherResults.length > 1) {
+      renderWeatherComparison(content, weatherResults);
+    }
     weatherResults.forEach((weather, index) => {
       const card = document.createElement("div");
       card.className = "city-weather-card";

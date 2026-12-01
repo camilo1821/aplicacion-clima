@@ -5,10 +5,12 @@ const LONGITUD_MAXIMA_CIUDAD = 100;
 const TIEMPO_LIMITE_MS = 10_000;
 const UNIDAD_TEMPERATURA = "celsius";
 const UNIDAD_VIENTO = "kmh";
+const UNIDAD_PRECIPITACION = "mm";
 const VARIABLES_ACTUALES = [
   "temperature_2m",
   "relative_humidity_2m",
   "wind_speed_10m",
+  "precipitation",
   "weather_code",
 ];
 
@@ -55,6 +57,7 @@ function crearUrlPronostico(latitud, longitud) {
   url.searchParams.set(PARAMETRO_CLIMA_ACTUAL, VARIABLES_ACTUALES.join(","));
   url.searchParams.set("temperature_unit", UNIDAD_TEMPERATURA);
   url.searchParams.set("wind_speed_unit", UNIDAD_VIENTO);
+  url.searchParams.set("precipitation_unit", UNIDAD_PRECIPITACION);
   url.searchParams.set("timezone", "auto");
   return url;
 }
@@ -137,6 +140,7 @@ function validarClimaActual(datos) {
     "temperature_2m",
     "relative_humidity_2m",
     "wind_speed_10m",
+    "precipitation",
     "weather_code",
   ];
 
@@ -179,12 +183,14 @@ export async function obtenerClima(ciudad) {
     temperatura: actual.temperature_2m,
     humedad: actual.relative_humidity_2m,
     viento: actual.wind_speed_10m,
+    precipitacion: actual.precipitation,
     codigoClima: actual.weather_code,
     unidades: {
       hora: unidades.time,
       temperatura: unidades.temperature_2m,
       humedad: unidades.relative_humidity_2m,
       viento: unidades.wind_speed_10m,
+      precipitacion: unidades.precipitation,
       codigoClima: unidades.weather_code,
     },
   };

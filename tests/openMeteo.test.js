@@ -174,7 +174,7 @@ test("reintenta cuando Open-Meteo responde con sobrecarga temporal", async () =>
   assert.equal(weather.city, "Madrid");
 });
 
-test("solicita solo 24 horas y mantiene los 7 días de pronóstico diario", async () => {
+test("solicita humedad, viento, precipitación y los rangos de pronóstico requeridos", async () => {
   const forecastUrls = [];
   globalThis.fetch = async (url) => {
     const parsedUrl = new URL(url);
@@ -191,8 +191,14 @@ test("solicita solo 24 horas y mantiene los 7 días de pronóstico diario", asyn
   await getWeather("Ciudad de prueba para rango horario");
 
   assert.equal(forecastUrls.length, 1);
+  const currentVariables = forecastUrls[0].searchParams.get("current").split(",");
+  assert.ok(currentVariables.includes("relative_humidity_2m"));
+  assert.ok(currentVariables.includes("wind_speed_10m"));
+  assert.ok(currentVariables.includes("precipitation"));
   assert.equal(forecastUrls[0].searchParams.get("forecast_hours"), "24");
   assert.equal(forecastUrls[0].searchParams.get("forecast_days"), "7");
+  assert.equal(forecastUrls[0].searchParams.get("wind_speed_unit"), "kmh");
+  assert.equal(forecastUrls[0].searchParams.get("precipitation_unit"), "mm");
 });
 
 test("muestra una explicación clara si Open-Meteo sigue sobrecargado", async () => {

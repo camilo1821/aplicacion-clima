@@ -19,6 +19,7 @@ const climaMadrid = {
     temperature_2m: 14.2,
     relative_humidity_2m: 61,
     wind_speed_10m: 8.5,
+    precipitation: 0.3,
     weather_code: 3,
   },
   current_units: {
@@ -26,6 +27,7 @@ const climaMadrid = {
     temperature_2m: "°C",
     relative_humidity_2m: "%",
     wind_speed_10m: "km/h",
+    precipitation: "mm",
     weather_code: "wmo code",
   },
 };
@@ -68,7 +70,12 @@ test("obtiene clima en dos pasos y solo envía coordenadas al pronóstico", asyn
   assert.equal(urls[1].origin + urls[1].pathname, "https://api.open-meteo.com/v1/forecast");
   assert.equal(urls[1].searchParams.get("latitude"), "40.4168");
   assert.equal(urls[1].searchParams.get("longitude"), "-3.7038");
-  assert.ok(urls[1].searchParams.has("current"));
+  const currentVariables = urls[1].searchParams.get("current").split(",");
+  assert.ok(currentVariables.includes("relative_humidity_2m"));
+  assert.ok(currentVariables.includes("wind_speed_10m"));
+  assert.ok(currentVariables.includes("precipitation"));
+  assert.equal(urls[1].searchParams.get("wind_speed_unit"), "kmh");
+  assert.equal(urls[1].searchParams.get("precipitation_unit"), "mm");
   assert.equal(urls[1].searchParams.has("name"), false);
   assert.deepEqual(resultado, {
     ciudad: "Madrid",
@@ -79,12 +86,14 @@ test("obtiene clima en dos pasos y solo envía coordenadas al pronóstico", asyn
     temperatura: 14.2,
     humedad: 61,
     viento: 8.5,
+    precipitacion: 0.3,
     codigoClima: 3,
     unidades: {
       hora: "iso8601",
       temperatura: "°C",
       humedad: "%",
       viento: "km/h",
+      precipitacion: "mm",
       codigoClima: "wmo code",
     },
   });
