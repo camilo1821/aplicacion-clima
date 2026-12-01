@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#071522" />
-    <title>Clima de la ciudad · Terminal meteorológica</title>
+    <title>Clima en cualquier lugar · Terminal meteorológica</title>
     <link rel="stylesheet" href="./assets/css/styles.css" />
     <script type="module" src="./assets/js/main.js"></script>
   </head>
@@ -13,10 +13,10 @@
       <header class="masthead">
         <div class="masthead-copy">
           <p class="eyebrow">Observatorio meteorológico</p>
-          <h1>El Clima <span>de la Ciudad</span></h1>
+          <h1>Clima <span>en cualquier lugar</span></h1>
           <p class="descriptor">Registro celeste y pronóstico a ras de suelo</p>
         </div>
-        <section class="local-clock" aria-label="Hora local de la ciudad">
+        <section class="local-clock" aria-label="Hora local de la ubicación">
           <span class="clock-mascot" aria-hidden="true">
             <span class="mascot-antenna"></span>
             <span class="mascot-eye mascot-eye--left"></span>
@@ -24,7 +24,7 @@
             <span class="mascot-smile"></span>
           </span>
           <div class="clock-readout">
-            <span class="clock-label" id="clock-label">Hora local de la ciudad</span>
+            <span class="clock-label" id="clock-label">Hora local de la ubicación</span>
             <time id="local-clock" aria-labelledby="clock-label" aria-live="off">--:--</time>
           </div>
         </section>
@@ -52,9 +52,10 @@
           <button type="submit">Consultar</button>
         </div>
         <p id="city-help" class="field-hint">
-          Busca por ciudad, región o departamento, país, continente o código postal.
-          Para consultar varios lugares, sepáralos con comas (hasta 5); verifica la
-          región y el país de cada sugerencia.
+          Prueba con ciudades, pueblos, municipios y otras localidades; regiones,
+          departamentos, provincias o estados; países; continentes; y códigos
+          postales. La API puede mostrar coincidencias aproximadas: confirma la
+          región y el país. Separa varias búsquedas con comas (hasta 5).
         </p>
         <p id="city-suggestion-status" class="suggestion-status" role="status" aria-live="polite" hidden></p>
         <div id="city-location-control" hidden>
@@ -64,7 +65,7 @@
       </form>
 
       <p id="weather-result" class="status" role="status" aria-live="polite" aria-atomic="true">
-        Escribe una ciudad o varias separadas por comas para consultar el tiempo.
+        Escribe una ubicación o varias separadas por comas para consultar el tiempo.
       </p>
       <div id="weather-content"></div>
     </main>

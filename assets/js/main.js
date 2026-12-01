@@ -247,7 +247,7 @@ form.addEventListener("submit", async (event) => {
     cityClock.setTimezone(weatherResults[0].timezone);
     clockLabel.textContent =
       weatherResults.length === 1
-        ? "Hora local de la ciudad"
+        ? "Hora local de la ubicación"
         : `Hora local de ${weatherResults[0].city}`;
     document.body.dataset.weatherTheme = resolveWeatherTheme(
       weatherResults[0].current?.weather_code,
