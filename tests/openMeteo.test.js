@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { getCurrentTemperature } from "../assets/css/src/api/openMeteo.js";
+import {
+  CitySelectionRequiredError,
+  getCurrentTemperature,
+  validateCityName,
+} from "../assets/css/src/api/openMeteo.js";
 
 const fetchOriginal = globalThis.fetch;
 
@@ -14,6 +18,24 @@ function crearRespuesta(datos, estado = 200) {
     headers: { "content-type": "application/json" },
   });
 }
+
+test("valida y normaliza el nombre de la ciudad", () => {
+  assert.equal(validateCityName("  São Paulo  "), "São Paulo");
+  assert.throws(() => validateCityName("   "), /Escribe el nombre de una ciudad/);
+  assert.throws(() => validateCityName(42), /debe ser texto/);
+  assert.throws(() => validateCityName("a".repeat(101)), /no puede superar 100/);
+});
+
+test("rechaza una consulta inválida antes de realizar peticiones", async () => {
+  let llamadas = 0;
+  globalThis.fetch = async () => {
+    llamadas += 1;
+    throw new Error("No debería llamarse");
+  };
+
+  await assert.rejects(getCurrentTemperature(" ".repeat(3)), /Escribe el nombre/);
+  assert.equal(llamadas, 0);
+});
 
 test("reintenta cuando Open-Meteo responde con sobrecarga temporal", async () => {
   const respuestas = [
@@ -41,6 +63,33 @@ test("muestra una explicación clara si Open-Meteo sigue sobrecargado", async ()
     getCurrentTemperature("Medellín"),
     /Open-Meteo está temporalmente sobrecargado/,
   );
+});
+
+test("solicita elegir una localidad cuando hay varias coincidencias", async () => {
+  const locations = [
+    { name: "San José", country: "Costa Rica", admin1: "San José", latitude: 9.93, longitude: -84.08 },
+    { name: "San José", country: "Estados Unidos", admin1: "California", latitude: 37.34, longitude: -121.89 },
+  ];
+  let llamadasPronostico = 0;
+  globalThis.fetch = async (url) => {
+    if (url.includes("geocoding-api")) {
+      return crearRespuesta({ results: locations });
+    }
+    llamadasPronostico += 1;
+    return crearRespuesta({ current: {}, hourly: {}, daily: {}, timezone: "America/Costa_Rica" });
+  };
+
+  await assert.rejects(getCurrentTemperature("San José"), (error) => {
+    assert.ok(error instanceof CitySelectionRequiredError);
+    assert.equal(error.code, "CITY_SELECTION_REQUIRED");
+    assert.deepEqual(error.locations, locations);
+    return true;
+  });
+  assert.equal(llamadasPronostico, 0);
+
+  const weather = await getCurrentTemperature("San José", locations[1]);
+  assert.equal(weather.city, "San José");
+  assert.equal(llamadasPronostico, 1);
 });
 
 test("reutiliza el resultado de la misma ciudad durante diez minutos", async () => {

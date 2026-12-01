@@ -37,11 +37,16 @@
             id="city-input"
             name="city"
             type="search"
+            maxlength="100"
             placeholder="Ej. Madrid"
             autocomplete="address-level2"
             aria-describedby="weather-result"
           />
           <button type="submit">Consultar</button>
+        </div>
+        <div id="city-location-control" hidden>
+          <label for="city-location">Hay varias localidades con ese nombre</label>
+          <select id="city-location" name="location"></select>
         </div>
       </form>
 

@@ -4,8 +4,50 @@ const MAX_RETRIES = 2;
 const RETRY_DELAY_MS = 500;
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 20;
+const MAX_CITY_NAME_LENGTH = 100;
+const MAX_CITY_MATCHES = 5;
 const weatherCache = new Map();
 const inFlightRequests = new Map();
+
+export class CitySelectionRequiredError extends Error {
+  constructor(locations) {
+    super("Se encontraron varias localidades. Elige una para consultar el clima.");
+    this.name = "CitySelectionRequiredError";
+    this.code = "CITY_SELECTION_REQUIRED";
+    this.locations = locations;
+  }
+}
+
+export function validateCityName(city) {
+  if (typeof city !== "string") {
+    throw new Error("El nombre de la ciudad debe ser texto.");
+  }
+
+  const trimmedCity = city.trim();
+  if (!trimmedCity) {
+    throw new Error("Escribe el nombre de una ciudad.");
+  }
+  if (trimmedCity.length > MAX_CITY_NAME_LENGTH) {
+    throw new Error(
+      `El nombre de la ciudad no puede superar ${MAX_CITY_NAME_LENGTH} caracteres.`,
+    );
+  }
+
+  return trimmedCity;
+}
+
+function validateLocation(location) {
+  if (
+    !location ||
+    typeof location.name !== "string" ||
+    !Number.isFinite(location.latitude) ||
+    !Number.isFinite(location.longitude)
+  ) {
+    throw new Error("La respuesta de geocodificación no incluye una localidad válida.");
+  }
+
+  return location;
+}
 
 export const FORECAST_VARIABLES = {
   current: [
@@ -79,19 +121,27 @@ async function fetchJson(url) {
   }
 }
 
-async function fetchCurrentTemperature(city) {
-  const searchParams = new URLSearchParams({
-    name: city,
-    count: "1",
-    language: "es",
-    format: "json",
-  });
-  const locations = await fetchJson(`${GEOCODING_URL}?${searchParams}`);
-  const location = locations.results?.[0];
-
+async function fetchCurrentTemperature(city, selectedLocation) {
+  let location = selectedLocation;
   if (!location) {
-    throw new Error(`No se encontró la ciudad "${city}".`);
+    const searchParams = new URLSearchParams({
+      name: city,
+      count: String(MAX_CITY_MATCHES),
+      language: "es",
+      format: "json",
+    });
+    const locations = await fetchJson(`${GEOCODING_URL}?${searchParams}`);
+    const matches = locations.results;
+
+    if (!Array.isArray(matches) || matches.length === 0) {
+      throw new Error(`No se encontró la ciudad "${city}".`);
+    }
+    if (matches.length > 1) {
+      throw new CitySelectionRequiredError(matches.map(validateLocation));
+    }
+    [location] = matches;
   }
+  validateLocation(location);
 
   const forecastParams = new URLSearchParams({
     latitude: String(location.latitude),
@@ -124,11 +174,17 @@ async function fetchCurrentTemperature(city) {
   };
 }
 
-export function getCurrentTemperature(city) {
-  const cacheKey = city.trim().toLocaleLowerCase();
+export async function getCurrentTemperature(city, selectedLocation) {
+  const normalizedCity = validateCityName(city);
+  const location = selectedLocation ? validateLocation(selectedLocation) : undefined;
+
+  const normalizedKey = normalizedCity.toLowerCase();
+  const cacheKey = location
+    ? `location:${normalizedKey}:${location.latitude}:${location.longitude}`
+    : `city:${normalizedKey}`;
   const cached = weatherCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
-    return Promise.resolve(cached.weather);
+    return cached.weather;
   }
   weatherCache.delete(cacheKey);
 
@@ -137,7 +193,7 @@ export function getCurrentTemperature(city) {
     return pendingRequest;
   }
 
-  const request = fetchCurrentTemperature(city)
+  const request = fetchCurrentTemperature(normalizedCity, location)
     .then((weather) => {
       weatherCache.set(cacheKey, {
         weather,

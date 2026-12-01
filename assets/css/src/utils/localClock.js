@@ -39,8 +39,8 @@ export function createLocalClock(element, now = () => new Date()) {
   return { setTimezone, update };
 }
 
-export async function queryWeatherWithLocalClock(city, getWeather, clock) {
-  const weather = await getWeather(city);
+export async function queryWeatherWithLocalClock(city, fetchWeather, clock) {
+  const weather = await fetchWeather(city);
   clock.setTimezone(weather.timezone);
   return weather;
 }
