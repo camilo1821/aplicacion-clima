@@ -548,6 +548,7 @@ button:disabled {
   align-items: center;
   min-height: 17rem;
   overflow: hidden;
+  border-radius: 0.7rem;
   border: 1px solid var(--line);
   background: linear-gradient(115deg, var(--surface-raised), var(--surface));
   box-shadow: 0 1.4rem 3.5rem rgb(0 0 0 / 23%), inset 0 0 2rem var(--glow);
@@ -559,6 +560,7 @@ button:disabled {
   left: 0;
   width: 0.25rem;
   height: 100%;
+  border-radius: 0.7rem 0 0 0.7rem;
   background: var(--accent);
   box-shadow: 0 0 1.3rem var(--accent);
   content: "";
@@ -668,7 +670,7 @@ button:disabled {
 .detail dt {
   color: var(--muted);
   font-family: "Cascadia Code", Consolas, monospace;
-  font-size: 0.65rem;
+  font-size: 0.72rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
@@ -704,6 +706,7 @@ button:disabled {
 
 .comparison-scroll {
   overflow-x: auto;
+  border-radius: 0.65rem;
   border: 1px solid var(--line);
   background: var(--surface);
   scrollbar-color: var(--accent-strong) var(--sky-deep);
@@ -731,8 +734,18 @@ button:disabled {
 }
 
 .comparison-table tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface-raised);
   color: var(--muted);
   white-space: nowrap;
+}
+
+.comparison-table thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
 }
 
 .comparison-table tbody tr:nth-child(even) {
@@ -741,6 +754,7 @@ button:disabled {
 
 .hourly-scroll {
   overflow-x: auto;
+  border-radius: 0.65rem;
   border: 1px solid var(--line);
   background: var(--surface);
   scrollbar-color: var(--accent-strong) var(--sky-deep);
@@ -767,7 +781,7 @@ button:disabled {
   background: var(--surface-raised);
   color: var(--accent);
   font-family: "Cascadia Code", Consolas, monospace;
-  font-size: 0.64rem;
+  font-size: 0.69rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
@@ -792,6 +806,7 @@ button:disabled {
 .day-card {
   min-width: 8.5rem;
   padding: 1rem 0.8rem;
+  border-radius: 0.65rem;
   border: 1px solid var(--line);
   background: linear-gradient(160deg, var(--surface-raised), var(--surface));
   box-shadow: inset 0 0.2rem 0 var(--glow);
@@ -819,8 +834,8 @@ button:disabled {
   min-height: 2.5em;
   margin: 0.65rem 0 0.35rem;
   color: var(--muted);
-  font-size: 0.72rem;
-  line-height: 1.25;
+  font-size: 0.76rem;
+  line-height: 1.4;
 }
 
 .day-temperatures {
@@ -845,7 +860,7 @@ button:disabled {
 }
 
 .day-details .detail dt {
-  font-size: 0.59rem;
+  font-size: 0.64rem;
 }
 
 .day-details .detail dd {
@@ -856,6 +871,7 @@ button:disabled {
 
 .data-details {
   margin-top: 0.75rem;
+  border-radius: 0.65rem;
   border: 1px solid var(--line);
   background: var(--surface);
 }
@@ -871,14 +887,45 @@ button:disabled {
 }
 
 .data-details summary:focus-visible,
+.forecast-disclosure summary:focus-visible,
 .data-scroll:focus-visible,
-.hourly-scroll:focus-visible {
+.hourly-scroll:focus-visible,
+.comparison-scroll:focus-visible,
+.daily-grid:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -3px;
 }
 
 .data-details[open] summary {
   border-bottom: 1px solid var(--line);
+}
+
+.forecast-disclosure {
+  margin-top: 1rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: var(--surface);
+}
+
+.forecast-disclosure summary {
+  display: flex;
+  min-height: 2.9rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  color: var(--accent);
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+}
+
+.forecast-disclosure[open] summary {
+  border-bottom: 1px solid var(--line);
+}
+
+.forecast-disclosure .forecast-section {
+  margin-top: 0;
+  padding: 1rem;
 }
 
 .data-scroll {
@@ -929,7 +976,7 @@ button:disabled {
 
   .detail-grid {
     grid-column: 1 / -1;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
     border-left: 0;
     border-top: 1px solid var(--line);
   }

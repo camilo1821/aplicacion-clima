@@ -106,7 +106,10 @@ form.addEventListener("submit", async (event) => {
       card.className = "city-weather-card";
       card.setAttribute("role", "region");
       card.setAttribute("aria-label", `Pronóstico para ${weather.city}`);
-      renderWeather(card, weather, `city-${index + 1}`);
+      renderWeather(card, weather, `city-${index + 1}`, {
+        collapseForecasts: weatherResults.length > 1,
+        collapseHourlyForecast: weatherResults.length === 1,
+      });
       content.append(card);
     });
     const updatedLabel = weatherResults.length === 1

@@ -126,6 +126,26 @@ function appendScrollableDetails(container, title, ariaLabel, table) {
   container.append(details);
 }
 
+function getWeatherIcon(code) {
+  if (code === 0) return "☀";
+  if (code === 1 || code === 2) return "⛅";
+  if (code === 3) return "☁";
+  if (code === 45 || code === 48) return "〰";
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "☂";
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return "❄";
+  if ([95, 96, 99].includes(code)) return "⚡";
+  return "✦";
+}
+
+function createForecastDisclosure(section, label) {
+  const disclosure = document.createElement("details");
+  disclosure.className = "forecast-disclosure";
+  const summary = document.createElement("summary");
+  summary.textContent = label;
+  disclosure.append(summary, section);
+  return disclosure;
+}
+
 /**
  * Muestra hasta siete días de datos diarios devueltos por Open-Meteo.
  *
@@ -147,6 +167,9 @@ export function renderSevenDayForecast(element, weather, idSuffix = "") {
 
   const dailyGrid = document.createElement("div");
   dailyGrid.className = "daily-grid";
+  dailyGrid.tabIndex = 0;
+  dailyGrid.setAttribute("role", "region");
+  dailyGrid.setAttribute("aria-label", "Pronóstico diario desplazable de hasta 7 días");
   days.slice(0, 7).forEach((day, i) => {
     const article = document.createElement("article");
     article.className = "day-card";
@@ -158,7 +181,7 @@ export function renderSevenDayForecast(element, weather, idSuffix = "") {
     const iconMark = document.createElement("div");
     iconMark.className = "weather-mark";
     iconMark.setAttribute("aria-hidden", "true");
-    iconMark.textContent = "✦";
+    iconMark.textContent = getWeatherIcon(daily.weather_code?.[i]);
     const conditionName = document.createElement("p");
     conditionName.className = "day-condition";
     conditionName.textContent = weatherDescription(daily.weather_code?.[i], 1);
@@ -215,7 +238,24 @@ export function renderSevenDayForecast(element, weather, idSuffix = "") {
   return dailySection;
 }
 
-export function renderWeather(element, weather, idSuffix = "") {
+/**
+ * Renderiza las condiciones actuales y los pronósticos horario y diario.
+ *
+ * @param {HTMLElement} element Contenedor de la tarjeta meteorológica.
+ * @param {Object} weather Respuesta normalizada de Open-Meteo.
+ * @param {string} [idSuffix=""] Sufijo para mantener IDs únicos entre tarjetas.
+ * @param {Object} [options={}] Opciones de visualización.
+ * @param {boolean} [options.collapseForecasts=false] Pliega los pronósticos horario
+ *   y diario para facilitar la comparación de varias ciudades.
+ * @param {boolean} [options.collapseHourlyForecast=false] Pliega solo el pronóstico
+ *   horario.
+ */
+export function renderWeather(
+  element,
+  weather,
+  idSuffix = "",
+  { collapseForecasts = false, collapseHourlyForecast = false } = {},
+) {
   element.replaceChildren();
   const suffix = idSuffix ? `-${idSuffix}` : "";
   const currentTitleId = `current-title${suffix}`;
@@ -368,7 +408,23 @@ export function renderWeather(element, weather, idSuffix = "") {
     "Tabla detallada desplazable de las próximas 24 horas",
     detailedHourlyTable,
   );
-  element.append(hourlySection);
+  const shouldCollapseHourlyForecast =
+    collapseForecasts || collapseHourlyForecast;
+  element.append(
+    shouldCollapseHourlyForecast
+      ? createForecastDisclosure(
+          hourlySection,
+          collapseForecasts
+            ? "Pronóstico por hora · Próximas 24 horas"
+            : "Próximas 24 horas",
+        )
+      : hourlySection,
+  );
 
-  renderSevenDayForecast(element, weather, idSuffix);
+  const dailySection = renderSevenDayForecast(element, weather, idSuffix);
+  if (collapseForecasts) {
+    element.append(
+      createForecastDisclosure(dailySection, "Pronóstico diario · Próximos 7 días"),
+    );
+  }
 }

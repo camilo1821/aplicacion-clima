@@ -7,6 +7,7 @@ Aplicación web en JavaScript que permite consultar el clima de una ciudad media
 - Busca hasta cinco ciudades simultáneamente al escribir sus nombres separados por comas; cada nombre se valida y admite hasta 100 caracteres.
 - Geocodifica las ciudades en paralelo y solicita sus pronósticos en una sola llamada a Open-Meteo.
 - Compara las ciudades en una tabla con las métricas en filas y las ciudades en columnas; muestra humedad relativa (%), viento (km/h) y precipitación (mm), además de temperatura y estado del cielo.
+- Mantiene compactas las consultas: pliega el pronóstico horario al buscar una ciudad y pliega además el diario al comparar varias.
 - Permite escoger la localidad correcta cuando la búsqueda devuelve varias coincidencias.
 - Muestra temperatura, sensación térmica, humedad, viento, precipitación, nubosidad y otras condiciones actuales.
 - Incluye un pronóstico para las próximas 24 horas y un resumen de los próximos 7 días.
