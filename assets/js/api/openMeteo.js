@@ -1,3 +1,5 @@
+import { createTtlCache } from "../utils/ttlCache.js";
+
 const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 const MAX_RETRIES = 2;
@@ -8,8 +10,11 @@ const MAX_CACHE_ENTRIES = 20;
 const MAX_CITY_NAME_LENGTH = 100;
 const MAX_CITY_MATCHES = 5;
 const MAX_CITIES_PER_REQUEST = 5;
-const weatherCache = new Map();
-const inFlightRequests = new Map();
+const weatherCache = createTtlCache({
+  ttlMs: CACHE_TTL_MS,
+  maxEntries: MAX_CACHE_ENTRIES,
+  now: () => Date.now(),
+});
 
 export class WeatherError extends Error {
   constructor(message, code, { cause, status } = {}) {
@@ -437,38 +442,10 @@ export async function getWeatherForCities(cities, options = {}) {
     options.locations ?? new Map(),
   );
   const cacheKey = createCitiesCacheKey(normalizedCities, locations);
-
-  const cached = weatherCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) {
-    weatherCache.delete(cacheKey);
-    weatherCache.set(cacheKey, cached);
-    return cached.weather;
-  }
-  weatherCache.delete(cacheKey);
-
-  const pendingRequest = inFlightRequests.get(cacheKey);
-  if (pendingRequest) {
-    return pendingRequest;
-  }
-
-  const request = fetchWeatherDataForCities(normalizedCities, locations)
-    .then((weather) => {
-      weatherCache.set(cacheKey, {
-        weather,
-        expiresAt: Date.now() + CACHE_TTL_MS,
-      });
-      if (weatherCache.size > MAX_CACHE_ENTRIES) {
-        const oldestRequest = weatherCache.keys().next().value;
-        weatherCache.delete(oldestRequest);
-      }
-      return weather;
-    })
-    .finally(() => {
-      inFlightRequests.delete(cacheKey);
-    });
-
-  inFlightRequests.set(cacheKey, request);
-  return request;
+  return weatherCache.getOrLoad(
+    cacheKey,
+    () => fetchWeatherDataForCities(normalizedCities, locations),
+  );
 }
 
 /**

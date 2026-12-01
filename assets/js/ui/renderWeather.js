@@ -126,12 +126,100 @@ function appendScrollableDetails(container, title, ariaLabel, table) {
   container.append(details);
 }
 
+/**
+ * Muestra hasta siete días de datos diarios devueltos por Open-Meteo.
+ *
+ * @param {HTMLElement} element Contenedor donde se añade el pronóstico.
+ * @param {Object} weather Respuesta normalizada con la propiedad `daily`.
+ * @param {string} [idSuffix=""] Sufijo para mantener IDs únicos entre tarjetas.
+ * @returns {HTMLElement} Sección de pronóstico creada.
+ */
+export function renderSevenDayForecast(element, weather, idSuffix = "") {
+  const suffix = idSuffix ? `-${idSuffix}` : "";
+  const dailyTitleId = `daily-title${suffix}`;
+  const daily = weather.daily || {};
+  const days = daily.time || [];
+  const dailySection = document.createElement("section");
+  dailySection.className = "forecast-section";
+  dailySection.setAttribute("aria-labelledby", dailyTitleId);
+  dailySection.append(makeHeading("h2", "section-title", "Los próximos 7 días"));
+  dailySection.lastElementChild.id = dailyTitleId;
+
+  const dailyGrid = document.createElement("div");
+  dailyGrid.className = "daily-grid";
+  days.slice(0, 7).forEach((day, i) => {
+    const article = document.createElement("article");
+    article.className = "day-card";
+    const dayLabel = i === 0
+      ? "Hoy"
+      : formatDate(day, { weekday: "short", day: "numeric", month: "short" });
+    const date = document.createElement("h3");
+    date.textContent = dayLabel;
+    const iconMark = document.createElement("div");
+    iconMark.className = "weather-mark";
+    iconMark.setAttribute("aria-hidden", "true");
+    iconMark.textContent = "✦";
+    const conditionName = document.createElement("p");
+    conditionName.className = "day-condition";
+    conditionName.textContent = weatherDescription(daily.weather_code?.[i], 1);
+    const temps = document.createElement("p");
+    temps.className = "day-temperatures";
+    temps.textContent = `${formatTemperature(daily.temperature_2m_max?.[i])} · ${formatTemperature(daily.temperature_2m_min?.[i])}`;
+    const details = document.createElement("dl");
+    details.className = "day-details";
+    [
+      ["Lluvia", detailValue(daily.precipitation_sum?.[i], "mm", 1)],
+      ["Probabilidad", detailValue(daily.precipitation_probability_max?.[i], "%")],
+      ["Sol", typeof daily.sunshine_duration?.[i] === "number" ? detailValue(daily.sunshine_duration[i] / 3600, "h", 1) : "—"],
+      ["UV", detailValue(daily.uv_index_max?.[i], "", 1)],
+      ["Viento máx.", detailValue(daily.wind_speed_10m_max?.[i], "km/h", 1)],
+    ].forEach(([label, value]) => details.append(makeDetail(label, value)));
+    article.append(date, iconMark, conditionName, temps, details);
+    dailyGrid.append(article);
+  });
+  dailySection.append(dailyGrid);
+
+  const detailedDailyTable = document.createElement("table");
+  detailedDailyTable.className = "hourly-table detailed-table daily-table";
+  const detailedDailyHead = document.createElement("thead");
+  const detailedDailyHeadRow = document.createElement("tr");
+  [["Fecha","Fecha"]].concat(DAILY_METRICS.map(([key, label]) => [key, label])).forEach(([, label]) => {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = label;
+    detailedDailyHeadRow.append(th);
+  });
+  detailedDailyHead.append(detailedDailyHeadRow);
+  const detailedDailyBody = document.createElement("tbody");
+  days.slice(0, 7).forEach((day, i) => {
+    const row = document.createElement("tr");
+    const dateCell = document.createElement("td");
+    dateCell.textContent = formatDate(day, { weekday: "short", day: "numeric", month: "short" });
+    row.append(dateCell);
+    DAILY_METRICS.forEach((metric) => {
+      const [key] = metric;
+      const td = document.createElement("td");
+      td.textContent = formatMetric(key, daily[key]?.[i], metric);
+      row.append(td);
+    });
+    detailedDailyBody.append(row);
+  });
+  detailedDailyTable.append(detailedDailyHead, detailedDailyBody);
+  appendScrollableDetails(
+    dailySection,
+    "Ver todos los valores diarios (hasta 7 días)",
+    "Tabla detallada desplazable de los próximos 7 días",
+    detailedDailyTable,
+  );
+  element.append(dailySection);
+  return dailySection;
+}
+
 export function renderWeather(element, weather, idSuffix = "") {
   element.replaceChildren();
   const suffix = idSuffix ? `-${idSuffix}` : "";
   const currentTitleId = `current-title${suffix}`;
   const hourlyTitleId = `hourly-title${suffix}`;
-  const dailyTitleId = `daily-title${suffix}`;
   const current = weather.current || {};
   const hourly = weather.hourly || {};
   const daily = weather.daily || {};
@@ -282,77 +370,5 @@ export function renderWeather(element, weather, idSuffix = "") {
   );
   element.append(hourlySection);
 
-  const dailySection = document.createElement("section");
-  dailySection.className = "forecast-section";
-  dailySection.setAttribute("aria-labelledby", dailyTitleId);
-  dailySection.append(makeHeading("h2", "section-title", "Los próximos 7 días"));
-  dailySection.lastElementChild.id = dailyTitleId;
-  const dailyGrid = document.createElement("div");
-  dailyGrid.className = "daily-grid";
-  const days = daily.time || [];
-  days.slice(0, 7).forEach((day, i) => {
-    const article = document.createElement("article");
-    article.className = "day-card";
-    const dayLabel = i === 0
-      ? "Hoy"
-      : formatDate(day, { weekday: "short", day: "numeric", month: "short" });
-    const date = document.createElement("h3");
-    date.textContent = dayLabel;
-    const iconMark = document.createElement("div");
-    iconMark.className = "weather-mark";
-    iconMark.setAttribute("aria-hidden", "true");
-    iconMark.textContent = "✦";
-    const conditionName = document.createElement("p");
-    conditionName.className = "day-condition";
-    conditionName.textContent = weatherDescription(daily.weather_code?.[i], 1);
-    const temps = document.createElement("p");
-    temps.className = "day-temperatures";
-    temps.textContent = `${formatTemperature(daily.temperature_2m_max?.[i])} · ${formatTemperature(daily.temperature_2m_min?.[i])}`;
-    const details = document.createElement("dl");
-    details.className = "day-details";
-    [
-      ["Lluvia", detailValue(daily.precipitation_sum?.[i], "mm", 1)],
-      ["Probabilidad", detailValue(daily.precipitation_probability_max?.[i], "%")],
-      ["Sol", typeof daily.sunshine_duration?.[i] === "number" ? detailValue(daily.sunshine_duration[i] / 3600, "h", 1) : "—"],
-      ["UV", detailValue(daily.uv_index_max?.[i], "", 1)],
-      ["Viento máx.", detailValue(daily.wind_speed_10m_max?.[i], "km/h", 1)],
-    ].forEach(([label, value]) => details.append(makeDetail(label, value)));
-    article.append(date, iconMark, conditionName, temps, details);
-    dailyGrid.append(article);
-  });
-  dailySection.append(dailyGrid);
-
-  const detailedDailyTable = document.createElement("table");
-  detailedDailyTable.className = "hourly-table detailed-table daily-table";
-  const detailedDailyHead = document.createElement("thead");
-  const detailedDailyHeadRow = document.createElement("tr");
-  [["Fecha","Fecha"]].concat(DAILY_METRICS.map(([key, label]) => [key, label])).forEach(([, label]) => {
-    const th = document.createElement("th");
-    th.scope = "col";
-    th.textContent = label;
-    detailedDailyHeadRow.append(th);
-  });
-  detailedDailyHead.append(detailedDailyHeadRow);
-  const detailedDailyBody = document.createElement("tbody");
-  days.slice(0, 7).forEach((day, i) => {
-    const row = document.createElement("tr");
-    const dateCell = document.createElement("td");
-    dateCell.textContent = formatDate(day, { weekday: "short", day: "numeric", month: "short" });
-    row.append(dateCell);
-    DAILY_METRICS.forEach((metric) => {
-      const [key] = metric;
-      const td = document.createElement("td");
-      td.textContent = formatMetric(key, daily[key]?.[i], metric);
-      row.append(td);
-    });
-    detailedDailyBody.append(row);
-  });
-  detailedDailyTable.append(detailedDailyHead, detailedDailyBody);
-  appendScrollableDetails(
-    dailySection,
-    "Ver todos los valores diarios (hasta 7 días)",
-    "Tabla detallada desplazable de los próximos 7 días",
-    detailedDailyTable,
-  );
-  element.append(dailySection);
+  renderSevenDayForecast(element, weather, idSuffix);
 }

@@ -16,6 +16,31 @@ Aplicación web en JavaScript que permite consultar el clima de una ciudad media
 
 > **Persistencia:** la aplicación no registra las respuestas en un archivo. La caché es temporal, reside en memoria y se pierde al recargar o cerrar la aplicación.
 
+### Reutilizar la caché temporal
+
+`createTtlCache` en `assets/js/utils/ttlCache.js` ofrece `get`, `set` y `getOrLoad`. La última obtiene el valor desde la caché si sigue vigente; si no, ejecuta el cargador, guarda su resultado y comparte una misma solicitud si hay llamadas simultáneas para la misma clave.
+
+```js
+import { createTtlCache } from "./assets/js/utils/ttlCache.js";
+
+const apiCache = createTtlCache({
+  ttlMs: 60 * 60 * 1000,
+  maxEntries: 20,
+});
+
+async function fetchCachedData(url) {
+  return apiCache.getOrLoad(url, async () => {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`La API respondió con HTTP ${response.status}.`);
+    }
+    return response.json();
+  });
+}
+```
+
+La función usa `Map` y `Date.now`, APIs estándar de JavaScript, por lo que no depende de `localStorage` ni de una plataforma concreta. Los datos viven en memoria y no sobreviven al cierre o recarga de la aplicación.
+
 ## Requisitos
 
 - Un navegador moderno con soporte para JavaScript y módulos ES.
@@ -103,6 +128,23 @@ Próximos 7 días
 Resumen diario con temperaturas máximas y mínimas y datos de precipitación.
 ```
 
+## Renderizar el pronóstico de 7 días desde código
+
+`getWeather` obtiene de Open-Meteo los datos actuales, horarios y diarios de 7 días. La función `renderSevenDayForecast` de `assets/js/ui/renderWeather.js` presenta los datos diarios disponibles en tarjetas claras y una tabla expandible con métricas detalladas:
+
+```js
+import { getWeather } from "./assets/js/api/openMeteo.js";
+import { renderSevenDayForecast } from "./assets/js/ui/renderWeather.js";
+
+const weather = await getWeather("Quito");
+renderSevenDayForecast(
+  document.querySelector("#weather-content"),
+  weather,
+);
+```
+
+Este ejemplo se ejecuta dentro de un módulo JavaScript y requiere un elemento `#weather-content` en la página. Si la geocodificación encuentra varias localidades para el nombre indicado, la llamada puede requerir que se seleccione una, como hace el formulario de la aplicación.
+
 ## Pruebas
 
 Con Node.js 18 o posterior instalado, ejecuta desde la raíz:
@@ -119,8 +161,8 @@ Las pruebas usan respuestas simuladas para comprobar el manejo de errores, el pr
 assets/js/
   api/openMeteo.js       Consultas a Open-Meteo y caché en memoria
   api/clima.js           Cliente meteorológico alternativo con validación
-  ui/                    Renderizado del pronóstico y de errores
-  utils/                 Formato, hora local y tema meteorológico
+  ui/                    Renderizado del pronóstico (incluidos 7 días) y de errores
+  utils/                 Caché TTL, formato, hora local y tema meteorológico
   main.js                Interacción del formulario
 tests/                   Pruebas automatizadas con node:test
 index.html               Página principal
