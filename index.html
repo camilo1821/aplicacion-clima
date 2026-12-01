@@ -31,7 +31,7 @@
       </header>
 
       <form id="city-form" novalidate>
-        <label for="city-input">Ciudades</label>
+        <label for="city-input">Ubicaciones</label>
         <div class="form-controls">
           <div class="city-search">
             <input
@@ -43,7 +43,7 @@
               aria-expanded="false"
               aria-controls="city-suggestions"
               maxlength="524"
-              placeholder="Ej. Madrid, Bogotá, Tokio"
+              placeholder="Ej. Bogotá o 31500"
               autocomplete="off"
               aria-describedby="city-help city-suggestion-status weather-result"
             />
@@ -52,7 +52,9 @@
           <button type="submit">Consultar</button>
         </div>
         <p id="city-help" class="field-hint">
-          Separa hasta 5 ciudades con comas.
+          Busca por ciudad, región o departamento, país, continente o código postal.
+          Para consultar varios lugares, sepáralos con comas (hasta 5); verifica la
+          región y el país de cada sugerencia.
         </p>
         <p id="city-suggestion-status" class="suggestion-status" role="status" aria-live="polite" hidden></p>
         <div id="city-location-control" hidden>
