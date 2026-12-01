@@ -1,5 +1,7 @@
 const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
+const MAX_RETRIES = 2;
+const RETRY_DELAY_MS = 500;
 
 export const FORECAST_VARIABLES = {
   current: [
@@ -31,19 +33,46 @@ export const FORECAST_VARIABLES = {
 };
 
 async function fetchJson(url) {
-  let response;
-  try {
-    response = await fetch(url);
-  } catch (error) {
-    throw new Error("No hay conexión con el servicio meteorológico. Comprueba tu red.");
-  }
-  if (!response.ok) {
-    if (response.status === 400) {
-      throw new Error("El servicio rechazó los parámetros de consulta meteorológica. Comprueba las variables solicitadas.");
+  for (let attempt = 0; ; attempt += 1) {
+    let response;
+    try {
+      response = await fetch(url);
+    } catch (error) {
+      throw new Error("No hay conexión con el servicio meteorológico. Comprueba tu red.", { cause: error });
     }
-    throw new Error("El servicio meteorológico no está disponible. Inténtalo de nuevo.");
+
+    if (!response.ok) {
+      const canRetry = response.status === 429 || response.status >= 500;
+      if (canRetry && attempt < MAX_RETRIES) {
+        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS * (attempt + 1)));
+        continue;
+      }
+      if (response.status === 400) {
+        throw new Error("El servicio rechazó los parámetros de consulta meteorológica. Comprueba las variables solicitadas.");
+      }
+      if (response.status === 429) {
+        throw new Error("Se alcanzó el límite temporal de consultas de Open-Meteo. Espera un momento y vuelve a intentarlo.");
+      }
+      if (response.status === 503) {
+        throw new Error("Open-Meteo está temporalmente sobrecargado. Espera unos segundos y vuelve a intentarlo.");
+      }
+      throw new Error(`El servicio meteorológico no está disponible (HTTP ${response.status}). Inténtalo de nuevo más tarde.`);
+    }
+
+    const data = await response.json();
+    if (data?.error === true) {
+      const reason = typeof data.reason === "string" ? data.reason : "";
+      if (/overloaded/i.test(reason)) {
+        if (attempt < MAX_RETRIES) {
+          await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS * (attempt + 1)));
+          continue;
+        }
+        throw new Error("Open-Meteo está temporalmente sobrecargado. Espera unos segundos y vuelve a intentarlo.");
+      }
+      throw new Error(`El servicio meteorológico respondió con un error${reason ? `: ${reason}` : "."}`);
+    }
+    return data;
   }
-  return response.json();
 }
 
 export async function getCurrentTemperature(city) {
