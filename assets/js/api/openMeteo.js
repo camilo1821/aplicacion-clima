@@ -107,6 +107,13 @@ function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function cityNotFoundError(city) {
+  return new WeatherError(
+    `No se encontró la ciudad "${city}". Comprueba la escritura o prueba con tildes.`,
+    "CITY_NOT_FOUND",
+  );
+}
+
 function isValidTimezone(timezone) {
   if (typeof timezone !== "string" || !timezone.trim()) {
     return false;
@@ -266,6 +273,16 @@ async function resolveCityLocation(city, selectedLocations) {
     return { city, location: validateLocation(selectedLocation) };
   }
 
+  const locations = await searchCityLocations(city);
+  if (locations.length === 0) {
+    throw cityNotFoundError(city);
+  }
+  return locations.length > 1
+    ? { city, locations }
+    : { city, location: locations[0] };
+}
+
+async function searchCityLocations(city) {
   const searchParams = new URLSearchParams({
     name: city,
     count: String(MAX_CITY_MATCHES),
@@ -273,20 +290,39 @@ async function resolveCityLocation(city, selectedLocations) {
     format: "json",
   });
   const response = await fetchJson(`${GEOCODING_URL}?${searchParams}`);
-  if (!isRecord(response) || !Array.isArray(response.results)) {
+  if (!isRecord(response)) {
     throw new WeatherError(
       "La respuesta de geocodificación tiene un formato inesperado.",
       "INVALID_RESPONSE",
     );
   }
 
-  if (response.results.length === 0) {
-    throw new WeatherError(`No se encontró la ciudad "${city}".`, "CITY_NOT_FOUND");
+  if (response.results === undefined && Number.isFinite(response.generationtime_ms)) {
+    return [];
   }
-  const locations = response.results.map(validateLocation);
-  return locations.length > 1
-    ? { city, locations }
-    : { city, location: locations[0] };
+  if (!Array.isArray(response.results)) {
+    throw new WeatherError(
+      "La respuesta de geocodificación tiene un formato inesperado.",
+      "INVALID_RESPONSE",
+    );
+  }
+
+  return response.results.map(validateLocation);
+}
+
+/**
+ * Busca localidades para sugerir coincidencias mientras se escribe.
+ *
+ * @param {string} query Texto de búsqueda con al menos dos caracteres.
+ * @returns {Promise<Object[]>} Localidades encontradas, hasta cinco.
+ * @throws {WeatherError} Si la búsqueda o la respuesta de geocodificación falla.
+ */
+export async function searchCitySuggestions(query) {
+  const city = validateCityName(query);
+  if (city.length < 2) {
+    return [];
+  }
+  return searchCityLocations(city);
 }
 
 function validateForecast(forecast) {

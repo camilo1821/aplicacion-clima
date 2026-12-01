@@ -5,6 +5,7 @@ Aplicación web en JavaScript que permite consultar el clima de una ciudad media
 ## Funcionalidades
 
 - Busca hasta cinco ciudades simultáneamente al escribir sus nombres separados por comas; cada nombre se valida y admite hasta 100 caracteres.
+- Sugiere localidades desde la API de geocodificación mientras se escribe cada ciudad; se pueden recorrer con las flechas y seleccionar con Enter.
 - Geocodifica las ciudades en paralelo y solicita sus pronósticos en una sola llamada a Open-Meteo.
 - Compara las ciudades en una tabla con las métricas en filas y las ciudades en columnas; muestra humedad relativa (%), viento (km/h) y precipitación (mm), además de temperatura y estado del cielo.
 - Mantiene compactas las consultas: pliega el pronóstico horario al buscar una ciudad y pliega además el diario al comparar varias.
@@ -104,8 +105,8 @@ Estos comandos solo sirven los archivos estáticos; la aplicación continúa esc
 
 ## Guía de uso
 
-1. Escribe una ciudad (por ejemplo, `Madrid`) o hasta cinco ciudades separadas por comas (por ejemplo, `Madrid, Bogotá, Tokio`).
-2. Pulsa **Consultar**.
+1. Escribe una ciudad (por ejemplo, `Madrid`) o hasta cinco ciudades separadas por comas (por ejemplo, `Madrid, Bogotá, Tokio`); puedes elegir una sugerencia o continuar escribiendo.
+2. Usa las flechas y Enter para elegir una sugerencia, o pulsa **Consultar** para buscar el texto ingresado.
 3. Si una ciudad tiene varias localidades posibles, elige la correcta y vuelve a pulsar **Consultar**.
 4. Compara las condiciones actuales en la tabla y revisa la tarjeta de cada ciudad para ver los pronósticos por hora y por día.
 

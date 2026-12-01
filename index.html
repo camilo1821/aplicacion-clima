@@ -33,20 +33,28 @@
       <form id="city-form" novalidate>
         <label for="city-input">Ciudades</label>
         <div class="form-controls">
-          <input
-            id="city-input"
-            name="city"
-            type="search"
-            maxlength="524"
-            placeholder="Ej. Madrid, Bogotá, Tokio"
-            autocomplete="address-level2"
-            aria-describedby="city-help weather-result"
-          />
+          <div class="city-search">
+            <input
+              id="city-input"
+              name="city"
+              type="search"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-controls="city-suggestions"
+              maxlength="524"
+              placeholder="Ej. Madrid, Bogotá, Tokio"
+              autocomplete="off"
+              aria-describedby="city-help city-suggestion-status weather-result"
+            />
+            <ul id="city-suggestions" class="city-suggestions" role="listbox" hidden></ul>
+          </div>
           <button type="submit">Consultar</button>
         </div>
         <p id="city-help" class="field-hint">
           Separa hasta 5 ciudades con comas.
         </p>
+        <p id="city-suggestion-status" class="suggestion-status" role="status" aria-live="polite" hidden></p>
         <div id="city-location-control" hidden>
           <label for="city-location">Hay varias localidades con ese nombre</label>
           <select id="city-location" name="location"></select>

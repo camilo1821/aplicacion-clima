@@ -4,6 +4,7 @@ import {
   CitySelectionRequiredError,
   getWeather,
   getWeatherForCities,
+  searchCitySuggestions,
   validateCityName,
   validateCityNames,
   WeatherError,
@@ -56,6 +57,36 @@ test("valida listas de hasta cinco ciudades únicas", () => {
     () => validateCityNames(["Madrid", " madrid "]),
     { code: "DUPLICATE_CITIES" },
   );
+});
+
+test("busca sugerencias y devuelve localidades válidas", async () => {
+  const locations = [
+    { name: "Mompós", country: "Colombia", latitude: 9.24, longitude: -74.43 },
+  ];
+  let geocodingUrl;
+  globalThis.fetch = async (url) => {
+    geocodingUrl = new URL(url);
+    return crearRespuesta({ results: locations });
+  };
+
+  const suggestions = await searchCitySuggestions("Mom");
+
+  assert.deepEqual(suggestions, locations);
+  assert.equal(geocodingUrl.searchParams.get("name"), "Mom");
+  assert.equal(geocodingUrl.searchParams.get("count"), "5");
+});
+
+test("no busca sugerencias con menos de dos caracteres y trata resultados ausentes como lista vacía", async () => {
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return crearRespuesta({ generationtime_ms: 0.06 });
+  };
+
+  assert.deepEqual(await searchCitySuggestions("M"), []);
+  assert.equal(calls, 0);
+  assert.deepEqual(await searchCitySuggestions("Mompox"), []);
+  assert.equal(calls, 1);
 });
 
 test("geocodifica en paralelo y consulta una vez el pronóstico de varias ciudades", async () => {
@@ -251,6 +282,14 @@ test("distingue una respuesta de geocodificación inválida de una ciudad inexis
   globalThis.fetch = async () => crearRespuesta({ results: [] });
   await assert.rejects(getWeather("Ciudad desconocida"), {
     code: "CITY_NOT_FOUND",
+  });
+
+  globalThis.fetch = async () => crearRespuesta({ generationtime_ms: 0.06 });
+  await assert.rejects(getWeather("Mompox"), (error) => {
+    assert.equal(error.code, "CITY_NOT_FOUND");
+    assert.match(error.message, /No se encontró la ciudad "Mompox"/);
+    assert.match(error.message, /prueba con tildes/);
+    return true;
   });
 });
 

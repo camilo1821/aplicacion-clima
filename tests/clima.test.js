@@ -123,6 +123,17 @@ test("informa cuando la ciudad no existe y no consulta el pronóstico", async ()
   assert.equal(urls.length, 1);
 });
 
+test("reconoce la respuesta sin resultados de Open-Meteo como ciudad inexistente", async () => {
+  const urls = configurarFetch([crearRespuesta({ generationtime_ms: 0.06 })]);
+
+  await assert.rejects(obtenerClima("Mompox"), {
+    name: "ErrorClima",
+    codigo: "CIUDAD_NO_ENCONTRADA",
+    message: /No se encontró esa ciudad/,
+  });
+  assert.equal(urls.length, 1);
+});
+
 test("elige el primer resultado si la geocodificación devuelve varias coincidencias", async () => {
   const ubicaciones = {
     results: [

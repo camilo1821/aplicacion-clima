@@ -107,7 +107,23 @@ async function solicitarJson(url, servicio) {
 }
 
 function validarUbicacion(datos) {
-  if (!datos || !Array.isArray(datos.results)) {
+  if (!datos || typeof datos !== "object" || Array.isArray(datos)) {
+    throw new ErrorClima(
+      "La respuesta de geocodificación tiene un formato inesperado.",
+      "RESPUESTA_INESPERADA",
+    );
+  }
+
+  if (
+    datos.results === undefined &&
+    Number.isFinite(datos.generationtime_ms)
+  ) {
+    throw new ErrorClima(
+      "No se encontró esa ciudad. Comprueba la escritura o prueba con tildes.",
+      "CIUDAD_NO_ENCONTRADA",
+    );
+  }
+  if (!Array.isArray(datos.results)) {
     throw new ErrorClima(
       "La respuesta de geocodificación tiene un formato inesperado.",
       "RESPUESTA_INESPERADA",

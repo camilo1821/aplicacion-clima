@@ -1,6 +1,7 @@
 import {
   CitySelectionRequiredError,
   getWeatherForCities,
+  searchCitySuggestions,
   validateCityNames,
 } from "./api/openMeteo.js";
 import { renderError } from "./ui/renderError.js";
@@ -13,6 +14,8 @@ const form = document.querySelector("#city-form");
 const cityInput = document.querySelector("#city-input");
 const result = document.querySelector("#weather-result");
 const content = document.querySelector("#weather-content");
+const citySuggestionList = document.querySelector("#city-suggestions");
+const citySuggestionStatus = document.querySelector("#city-suggestion-status");
 const locationControl = document.querySelector("#city-location-control");
 const locationSelect = document.querySelector("#city-location");
 const locationLabel = locationControl.querySelector("label");
@@ -23,6 +26,11 @@ let pendingCities = [];
 let pendingCity = "";
 let pendingLocations = [];
 let resolvedLocations = new Map();
+const selectedCityLocations = new Map();
+let citySuggestionLocations = [];
+let suggestionTimer;
+let suggestionRequestId = 0;
+let activeSuggestionIndex = -1;
 
 const cityClock = createLocalClock(localClock);
 cityClock.update();
@@ -44,8 +52,151 @@ function clearPendingSelection() {
   locationControl.hidden = true;
 }
 
+function getCurrentCityQuery() {
+  return cityInput.value.slice(cityInput.value.lastIndexOf(",") + 1).trim();
+}
+
+function resetCitySuggestions() {
+  citySuggestionLocations = [];
+  citySuggestionList.replaceChildren();
+  citySuggestionList.hidden = true;
+  citySuggestionStatus.hidden = true;
+  citySuggestionStatus.textContent = "";
+  cityInput.setAttribute("aria-expanded", "false");
+  cityInput.removeAttribute("aria-activedescendant");
+  activeSuggestionIndex = -1;
+}
+
+function cancelCitySuggestions() {
+  clearTimeout(suggestionTimer);
+  suggestionRequestId += 1;
+  resetCitySuggestions();
+}
+
+function setActiveSuggestion(index) {
+  const options = [...citySuggestionList.querySelectorAll('[role="option"]')];
+  if (options.length === 0) {
+    activeSuggestionIndex = -1;
+    cityInput.removeAttribute("aria-activedescendant");
+    return;
+  }
+
+  activeSuggestionIndex = (index + options.length) % options.length;
+  options.forEach((option, optionIndex) => {
+    const isActive = optionIndex === activeSuggestionIndex;
+    option.setAttribute("aria-selected", String(isActive));
+    if (isActive) {
+      cityInput.setAttribute("aria-activedescendant", option.id);
+      option.scrollIntoView({ block: "nearest" });
+    }
+  });
+}
+
+function chooseCitySuggestion(index) {
+  const location = citySuggestionLocations[index];
+  if (!location) {
+    return;
+  }
+
+  const commaIndex = cityInput.value.lastIndexOf(",");
+  const prefix = commaIndex === -1
+    ? ""
+    : `${cityInput.value.slice(0, commaIndex + 1)} `;
+  cityInput.value = `${prefix}${location.name}`;
+  selectedCityLocations.set(location.name.toLowerCase(), location);
+  cityInput.removeAttribute("aria-invalid");
+  cancelCitySuggestions();
+  cityInput.focus();
+}
+
+function renderCitySuggestions(locations) {
+  citySuggestionLocations = locations;
+  citySuggestionList.replaceChildren();
+  locations.forEach((location, index) => {
+    const option = document.createElement("li");
+    option.id = `city-suggestion-${index}`;
+    option.className = "city-suggestion";
+    option.setAttribute("role", "option");
+    option.setAttribute("aria-selected", "false");
+    option.dataset.suggestionIndex = String(index);
+    const administrativeArea = location.admin1 ? `, ${location.admin1}` : "";
+    const country = location.country ? `, ${location.country}` : "";
+    option.textContent = `${location.name}${administrativeArea}${country}`;
+    citySuggestionList.append(option);
+  });
+
+  citySuggestionList.hidden = locations.length === 0;
+  cityInput.setAttribute("aria-expanded", String(locations.length > 0));
+  citySuggestionStatus.hidden = locations.length > 0;
+  citySuggestionStatus.textContent = locations.length === 0
+    ? "No se encontraron sugerencias. Puedes consultar el nombre escrito."
+    : "";
+}
+
+function scheduleCitySuggestions() {
+  clearTimeout(suggestionTimer);
+  const requestId = ++suggestionRequestId;
+  const query = getCurrentCityQuery();
+  resetCitySuggestions();
+  if (query.length < 2 || query.length > 100) {
+    return;
+  }
+
+  citySuggestionStatus.hidden = false;
+  citySuggestionStatus.textContent = "Buscando ciudades…";
+  suggestionTimer = setTimeout(async () => {
+    try {
+      const locations = await searchCitySuggestions(query);
+      if (
+        requestId !== suggestionRequestId ||
+        query !== getCurrentCityQuery()
+      ) {
+        return;
+      }
+      renderCitySuggestions(locations);
+    } catch (error) {
+      if (requestId !== suggestionRequestId) {
+        return;
+      }
+      citySuggestionStatus.hidden = false;
+      citySuggestionStatus.textContent =
+        `No se pudieron cargar sugerencias. ${error.message}`;
+    }
+  }, 250);
+}
+
+cityInput.addEventListener("input", scheduleCitySuggestions);
+cityInput.addEventListener("keydown", (event) => {
+  if (citySuggestionList.hidden) {
+    return;
+  }
+  if (event.key === "ArrowDown") {
+    event.preventDefault();
+    setActiveSuggestion(activeSuggestionIndex + 1);
+  } else if (event.key === "ArrowUp") {
+    event.preventDefault();
+    setActiveSuggestion(
+      activeSuggestionIndex < 0
+        ? citySuggestionList.children.length - 1
+        : activeSuggestionIndex - 1,
+    );
+  } else if (event.key === "Enter" && activeSuggestionIndex >= 0) {
+    event.preventDefault();
+    chooseCitySuggestion(activeSuggestionIndex);
+  } else if (event.key === "Escape") {
+    cancelCitySuggestions();
+  }
+});
+citySuggestionList.addEventListener("click", (event) => {
+  const option = event.target.closest("[data-suggestion-index]");
+  if (option) {
+    chooseCitySuggestion(Number(option.dataset.suggestionIndex));
+  }
+});
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
+  cancelCitySuggestions();
   let cities;
   try {
     cities = validateCityNames(cityInput.value.split(","));
@@ -62,9 +213,12 @@ form.addEventListener("submit", async (event) => {
   if (!isPendingQuery) {
     clearPendingSelection();
   }
-  const selectedLocations = isPendingQuery
-    ? new Map(resolvedLocations)
-    : new Map();
+  const selectedLocations = new Map(selectedCityLocations);
+  if (isPendingQuery) {
+    for (const [city, location] of resolvedLocations) {
+      selectedLocations.set(city, location);
+    }
+  }
   if (isPendingQuery && locationSelect.value === "") {
     result.textContent = "Elige una localidad de la lista.";
     result.className = "status status-error";
@@ -89,6 +243,7 @@ form.addEventListener("submit", async (event) => {
       locations: selectedLocations,
     });
     clearPendingSelection();
+    selectedCityLocations.clear();
     cityClock.setTimezone(weatherResults[0].timezone);
     clockLabel.textContent =
       weatherResults.length === 1
