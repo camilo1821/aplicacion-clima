@@ -4,7 +4,7 @@ import {
   createLocalClock,
   formatLocalTime,
   queryWeatherWithLocalClock,
-} from "../assets/css/src/utils/localClock.js";
+} from "../assets/js/utils/localClock.js";
 
 const fixedInstant = new Date("2026-11-30T00:00:00.000Z");
 

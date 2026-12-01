@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { ErrorClima, obtenerClima } from "../clima.js";
+import { ErrorClima, obtenerClima } from "../assets/js/api/clima.js";
 
 const fetchOriginal = globalThis.fetch;
 const ubicacionMadrid = {

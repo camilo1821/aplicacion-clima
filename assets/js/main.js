@@ -1,6 +1,6 @@
 import {
   CitySelectionRequiredError,
-  getCurrentTemperature,
+  getWeather,
   validateCityName,
 } from "./api/openMeteo.js";
 import { renderError } from "./ui/renderError.js";
@@ -65,7 +65,8 @@ form.addEventListener("submit", async (event) => {
   try {
     const weather = await queryWeatherWithLocalClock(
       city,
-      (requestedCity) => getCurrentTemperature(requestedCity, selectedLocation),
+      (requestedCity) =>
+        getWeather(requestedCity, { location: selectedLocation }),
       cityClock,
     );
     pendingCity = "";

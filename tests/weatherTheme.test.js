@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { resolveWeatherTheme } from "../assets/css/src/utils/weatherTheme.js";
+import { resolveWeatherTheme } from "../assets/js/utils/weatherTheme.js";
 
 test("resuelve cielo despejado durante el día como tema soleado", () => {
   assert.equal(resolveWeatherTheme(0, 1), "sunny");

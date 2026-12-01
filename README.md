@@ -18,25 +18,61 @@ Aplicación web en JavaScript que permite consultar el clima de una ciudad media
 ## Requisitos
 
 - Un navegador moderno con soporte para JavaScript y módulos ES.
-- Python 3 o una extensión de servidor local (por ejemplo, Live Server de VS Code) para servir la página.
+- Un servidor HTTP estático local. Puedes usar Python, Node.js, PHP, Java o Live Server.
 - Node.js 18 o posterior únicamente para ejecutar las pruebas.
 
 ## Instalación y ejecución
 
-1. Clona el repositorio o descarga sus archivos.
-2. Abre una terminal en la carpeta raíz del proyecto.
-3. No hace falta instalar paquetes: el proyecto no tiene dependencias npm.
-4. Inicia un servidor local:
+1. Instala Git desde [git-scm.com](https://git-scm.com/downloads), si aún no lo tienes, y abre PowerShell.
+2. Comprueba que Git está disponible:
+
+   ```powershell
+   git --version
+   ```
+
+3. Ve a la carpeta donde quieras guardar el proyecto. Por ejemplo:
+
+   ```powershell
+   cd "$HOME\Documents"
+   ```
+
+4. Clona el repositorio y entra en la carpeta creada:
+
+   ```powershell
+   git clone https://github.com/camilo1821/aplicacion-clima.git
+   cd aplicacion-clima
+   ```
+
+5. No hace falta instalar paquetes: el proyecto no tiene dependencias npm.
+6. Inicia un servidor local desde la raíz del proyecto con una de estas opciones (elige solo una):
 
    ```bash
+   # Python 3
    py -m http.server 8000
    ```
 
-   Si `py` no está disponible, prueba `python -m http.server 8000` o utiliza Live Server.
+   Si `py` no está disponible, prueba `python -m http.server 8000`.
 
-5. Abre [http://localhost:8000](http://localhost:8000) en el navegador.
+   ```bash
+   # Node.js (npx descargará http-server si hace falta)
+   npx --yes http-server . -p 8000
+   ```
 
-No abras `index.html` directamente como archivo: servirlo por HTTP permite cargar correctamente los módulos JavaScript.
+   ```bash
+   # PHP
+   php -S localhost:8000 -t .
+   ```
+
+   ```bash
+   # Java 18 o posterior (JDK)
+   jwebserver -p 8000 -d .
+   ```
+
+   También puedes abrir la carpeta en VS Code e iniciar la extensión **Live Server**.
+
+7. Abre [http://localhost:8000](http://localhost:8000) en el navegador.
+
+Estos comandos solo sirven los archivos estáticos; la aplicación continúa escrita en JavaScript. No abras `index.html` directamente como archivo: servirlo por HTTP permite cargar correctamente los módulos JavaScript.
 
 ## Guía de uso
 
@@ -79,8 +115,9 @@ Las pruebas usan respuestas simuladas para comprobar el manejo de errores, el pr
 ## Estructura del proyecto
 
 ```text
-assets/css/src/
+assets/js/
   api/openMeteo.js       Consultas a Open-Meteo y caché en memoria
+  api/clima.js           Cliente meteorológico alternativo con validación
   ui/                    Renderizado del pronóstico y de errores
   utils/                 Formato, hora local y tema meteorológico
   main.js                Interacción del formulario
