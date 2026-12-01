@@ -3,17 +3,31 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#17131d" />
-    <title>Observatorio del Clima</title>
+    <meta name="theme-color" content="#071522" />
+    <title>Clima de la ciudad · Terminal meteorológica</title>
     <link rel="stylesheet" href="./assets/css/styles.css" />
     <script type="module" src="./assets/css/src/main.js"></script>
   </head>
-  <body>
+  <body data-weather-theme="default">
     <main class="weather-app">
       <header class="masthead">
-        <p class="eyebrow">Observatorio meteorológico</p>
-        <h1>El clima <span>de la ciudad</span></h1>
-        <p class="descriptor">Registro celeste y pronóstico a ras de suelo</p>
+        <div class="masthead-copy">
+          <p class="eyebrow">Observatorio meteorológico</p>
+          <h1>El clima <span>de la ciudad</span></h1>
+          <p class="descriptor">Registro celeste y pronóstico a ras de suelo</p>
+        </div>
+        <section class="local-clock" aria-label="Hora local de la ciudad">
+          <span class="clock-mascot" aria-hidden="true">
+            <span class="mascot-antenna"></span>
+            <span class="mascot-eye mascot-eye--left"></span>
+            <span class="mascot-eye mascot-eye--right"></span>
+            <span class="mascot-smile"></span>
+          </span>
+          <div class="clock-readout">
+            <span class="clock-label" id="clock-label">Hora local de la ciudad</span>
+            <time id="local-clock" aria-labelledby="clock-label" aria-live="off">--:--</time>
+          </div>
+        </section>
       </header>
 
       <form id="city-form" novalidate>

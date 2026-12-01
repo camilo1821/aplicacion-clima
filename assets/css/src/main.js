@@ -1,12 +1,22 @@
 import { getCurrentTemperature } from "./api/openMeteo.js";
 import { renderError } from "./ui/renderError.js";
 import { renderWeather } from "./ui/renderWeather.js";
+import {
+  createLocalClock,
+  queryWeatherWithLocalClock,
+} from "./utils/localClock.js";
+import { resolveWeatherTheme } from "./utils/weatherTheme.js";
 
 const form = document.querySelector("#city-form");
 const cityInput = document.querySelector("#city-input");
 const result = document.querySelector("#weather-result");
 const content = document.querySelector("#weather-content");
 const submitButton = form.querySelector('button[type="submit"]');
+const localClock = document.querySelector("#local-clock");
+
+const cityClock = createLocalClock(localClock);
+cityClock.update();
+setInterval(cityClock.update, 60_000);
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -28,7 +38,15 @@ form.addEventListener("submit", async (event) => {
   submitButton.setAttribute("aria-busy", "true");
 
   try {
-    const weather = await getCurrentTemperature(city);
+    const weather = await queryWeatherWithLocalClock(
+      city,
+      getCurrentTemperature,
+      cityClock,
+    );
+    document.body.dataset.weatherTheme = resolveWeatherTheme(
+      weather.current?.weather_code,
+      weather.current?.is_day,
+    );
     renderWeather(content, weather);
     result.textContent = `Pronóstico actualizado para ${weather.city}.`;
     result.className = "status";
